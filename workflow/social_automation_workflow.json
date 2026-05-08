@@ -1,0 +1,389 @@
+{
+  "name": "AI Social Media Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "social-automation",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node_webhook",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [240, 400],
+      "webhookId": "social-automation-webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst topic = body.topic || 'AI Technology Trends';\nconst brand = body.brand_name || 'MyBrand';\nconst tone = body.tone || 'professional';\nconst platforms = body.platforms || ['facebook','instagram','linkedin','youtube'];\n\nreturn [{\n  json: {\n    topic,\n    brand_name: brand,\n    tone,\n    platforms,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node_parse_input",
+      "name": "Parse & Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "={{ $vars.GEMINI_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "contents",
+              "value": "=[{\"parts\":[{\"text\":\"You are a professional social media content creator. Generate content for the topic: '{{ $json.topic }}' for brand '{{ $json.brand_name }}' in a {{ $json.tone }} tone.\\n\\nRespond ONLY with a valid JSON object in this exact format (no markdown, no explanation):\\n{\\n  \\\"facebook_caption\\\": \\\"engaging caption for Facebook (max 400 chars)\\\",\\n  \\\"instagram_caption\\\": \\\"visual-focused caption for Instagram (max 300 chars)\\\",\\n  \\\"linkedin_caption\\\": \\\"professional caption for LinkedIn (max 500 chars)\\\",\\n  \\\"youtube_description\\\": \\\"detailed YouTube video description (max 600 chars)\\\",\\n  \\\"hashtags\\\": [\\\"hashtag1\\\", \\\"hashtag2\\\", \\\"hashtag3\\\", \\\"hashtag4\\\", \\\"hashtag5\\\"],\\n  \\\"cta\\\": \\\"clear call-to-action sentence\\\",\\n  \\\"image_prompt\\\": \\\"detailed image generation prompt for DALL-E or Leonardo AI (describe scene, style, lighting, mood)\\\",\\n  \\\"video_prompt\\\": \\\"short video concept description\\\"\\n}\"}]}]"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node_gemini",
+      "name": "Gemini - Generate Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const geminiResponse = $input.first().json;\nconst inputData = $('Parse & Validate Input').first().json;\n\nlet contentText = '';\ntry {\n  contentText = geminiResponse.candidates[0].content.parts[0].text;\n} catch(e) {\n  throw new Error('Gemini response parsing failed: ' + e.message);\n}\n\n// Clean up markdown code blocks if present\ncontentText = contentText.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n\nlet content;\ntry {\n  content = JSON.parse(contentText);\n} catch(e) {\n  // Fallback defaults\n  content = {\n    facebook_caption: `Exciting update about ${inputData.topic}! Stay tuned for more.`,\n    instagram_caption: `✨ ${inputData.topic} - the future is now!`,\n    linkedin_caption: `Sharing insights on ${inputData.topic}. This is transforming how we work and live.`,\n    youtube_description: `In this video, we explore ${inputData.topic} and its impact on the industry.`,\n    hashtags: ['#innovation', '#technology', '#digital', '#future', '#trending'],\n    cta: 'Follow us for more updates!',\n    image_prompt: `Professional photography of ${inputData.topic}, modern aesthetic, vibrant colors, high contrast`,\n    video_prompt: `Short explainer video about ${inputData.topic}`\n  };\n}\n\n// Validate required fields\nconst required = ['facebook_caption','instagram_caption','linkedin_caption','youtube_description','hashtags','cta','image_prompt'];\nfor (const field of required) {\n  if (!content[field]) {\n    content[field] = field === 'hashtags' ? ['#trending'] : `Content about ${inputData.topic}`;\n  }\n}\n\nconst hashtagString = Array.isArray(content.hashtags) ? content.hashtags.map(h => h.startsWith('#') ? h : '#'+h).join(' ') : content.hashtags;\n\nreturn [{\n  json: {\n    ...inputData,\n    ...content,\n    hashtag_string: hashtagString,\n    facebook_post: `${content.facebook_caption}\\n\\n${content.cta}\\n\\n${hashtagString}`,\n    instagram_post: `${content.instagram_caption}\\n\\n${content.cta}\\n\\n${hashtagString}`,\n    linkedin_post: `${content.linkedin_caption}\\n\\n${content.cta}\\n\\n${hashtagString}`,\n    youtube_full: `${content.youtube_description}\\n\\n${content.cta}\\n\\nTags: ${hashtagString}`\n  }\n}];"
+      },
+      "id": "node_parse_gemini",
+      "name": "Parse Gemini Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://cloud.leonardo.ai/api/rest/v1/generations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $vars.LEONARDO_API_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"prompt\": \"{{ $json.image_prompt }}\",\n  \"modelId\": \"b24e16ff-06e3-43eb-8d33-4416c2d75876\",\n  \"width\": 1024,\n  \"height\": 1024,\n  \"num_images\": 1,\n  \"guidance_scale\": 7,\n  \"public\": false\n}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "node_leonardo_request",
+      "name": "Leonardo AI - Request Image",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 400]
+    },
+    {
+      "parameters": {
+        "amount": 20,
+        "unit": "seconds"
+      },
+      "id": "node_wait",
+      "name": "Wait 20s for Generation",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1340, 400],
+      "webhookId": "wait-leonardo"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://cloud.leonardo.ai/api/rest/v1/generations/{{ $('Leonardo AI - Request Image').first().json.sdGenerationJob.generationId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $vars.LEONARDO_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node_leonardo_poll",
+      "name": "Leonardo AI - Get Image URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1560, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const leonardoData = $input.first().json;\nconst prevData = $('Parse Gemini Output').first().json;\n\nlet imageUrl = 'https://placehold.co/1024x1024/6366f1/white?text=AI+Generated';\n\ntry {\n  const images = leonardoData.generations_by_pk?.generated_images;\n  if (images && images.length > 0) {\n    imageUrl = images[0].url;\n  }\n} catch(e) {\n  console.log('Image URL extraction failed, using placeholder:', e.message);\n}\n\nreturn [{\n  json: {\n    ...prevData,\n    image_url: imageUrl,\n    image_generation_status: imageUrl.includes('placehold') ? 'fallback' : 'success'\n  }\n}];"
+      },
+      "id": "node_extract_image",
+      "name": "Extract Image URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v19.0/{{ $vars.FACEBOOK_PAGE_ID }}/photos",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "url",
+              "value": "={{ $json.image_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.facebook_post }}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $vars.FACEBOOK_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node_facebook_post",
+      "name": "Post to Facebook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 200],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v19.0/{{ $vars.INSTAGRAM_BUSINESS_ID }}/media",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "image_url",
+              "value": "={{ $json.image_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.instagram_post }}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $vars.FACEBOOK_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node_instagram_container",
+      "name": "Instagram - Create Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 400],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v19.0/{{ $vars.INSTAGRAM_BUSINESS_ID }}/media_publish",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "access_token",
+              "value": "={{ $vars.FACEBOOK_ACCESS_TOKEN }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node_instagram_publish",
+      "name": "Instagram - Publish Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2220, 400],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.linkedin.com/v2/ugcPosts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $vars.LINKEDIN_ACCESS_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Restli-Protocol-Version",
+              "value": "2.0.0"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"author\": \"urn:li:person:{{ $vars.LINKEDIN_PERSON_ID }}\",\n  \"lifecycleState\": \"PUBLISHED\",\n  \"specificContent\": {\n    \"com.linkedin.ugc.ShareContent\": {\n      \"shareCommentary\": {\n        \"text\": \"{{ $('Extract Image URL').first().json.linkedin_post }}\"\n      },\n      \"shareMediaCategory\": \"NONE\"\n    }\n  },\n  \"visibility\": {\n    \"com.linkedin.ugc.MemberNetworkVisibility\": \"PUBLIC\"\n  }\n}",
+        "options": {}
+      },
+      "id": "node_linkedin_post",
+      "name": "Post to LinkedIn",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2000, 600],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const mainData = $('Extract Image URL').first().json;\n\nconst fbResult = $('Post to Facebook').first().json;\nconst igContainerResult = $('Instagram - Create Container').first().json;\nconst igPublishResult = $('Instagram - Publish Post').first().json;\nconst liResult = $('Post to LinkedIn').first().json;\n\nconst fbStatus = fbResult.error ? 'FAILED: ' + fbResult.error.message : 'SUCCESS (id:' + fbResult.post_id + ')';\nconst igStatus = igPublishResult.error ? 'FAILED: ' + igPublishResult.error.message : (igPublishResult.id ? 'SUCCESS (id:' + igPublishResult.id + ')' : 'FAILED: No publish ID');\nconst liStatus = liResult.error ? 'FAILED: ' + JSON.stringify(liResult.error) : (liResult.id ? 'SUCCESS (id:' + liResult.id + ')' : 'FAILED: No post ID');\n\nreturn [{\n  json: {\n    ...mainData,\n    results: {\n      facebook: fbStatus,\n      instagram: igStatus,\n      linkedin: liStatus,\n      youtube: 'INFO: Description generated only (upload requires video file)'\n    },\n    log_timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "node_aggregate",
+      "name": "Aggregate Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2440, 400]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{ $json.log_timestamp }}",
+            "Topic": "={{ $json.topic }}",
+            "Brand": "={{ $json.brand_name }}",
+            "Tone": "={{ $json.tone }}",
+            "Facebook_Caption_Preview": "={{ $json.facebook_caption.substring(0,100) }}",
+            "Instagram_Caption_Preview": "={{ $json.instagram_caption.substring(0,100) }}",
+            "LinkedIn_Caption_Preview": "={{ $json.linkedin_caption.substring(0,100) }}",
+            "Hashtags": "={{ $json.hashtag_string }}",
+            "CTA": "={{ $json.cta }}",
+            "Image_URL": "={{ $json.image_url }}",
+            "Image_Status": "={{ $json.image_generation_status }}",
+            "Facebook_Status": "={{ $json.results.facebook }}",
+            "Instagram_Status": "={{ $json.results.instagram }}",
+            "LinkedIn_Status": "={{ $json.results.linkedin }}",
+            "YouTube_Status": "={{ $json.results.youtube }}",
+            "Image_Prompt": "={{ $json.image_prompt }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "node_sheets",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [2660, 400],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"success\": true,\n  \"message\": \"Social media automation completed\",\n  \"topic\": \"{{ $('Aggregate Results').first().json.topic }}\",\n  \"image_url\": \"{{ $('Aggregate Results').first().json.image_url }}\",\n  \"results\": {{ JSON.stringify($('Aggregate Results').first().json.results) }},\n  \"timestamp\": \"{{ $('Aggregate Results').first().json.log_timestamp }}\"\n}",
+        "options": {}
+      },
+      "id": "node_response",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2880, 400]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [[{"node": "Parse & Validate Input", "type": "main", "index": 0}]]
+    },
+    "Parse & Validate Input": {
+      "main": [[{"node": "Gemini - Generate Content", "type": "main", "index": 0}]]
+    },
+    "Gemini - Generate Content": {
+      "main": [[{"node": "Parse Gemini Output", "type": "main", "index": 0}]]
+    },
+    "Parse Gemini Output": {
+      "main": [[{"node": "Leonardo AI - Request Image", "type": "main", "index": 0}]]
+    },
+    "Leonardo AI - Request Image": {
+      "main": [[{"node": "Wait 20s for Generation", "type": "main", "index": 0}]]
+    },
+    "Wait 20s for Generation": {
+      "main": [[{"node": "Leonardo AI - Get Image URL", "type": "main", "index": 0}]]
+    },
+    "Leonardo AI - Get Image URL": {
+      "main": [[{"node": "Extract Image URL", "type": "main", "index": 0}]]
+    },
+    "Extract Image URL": {
+      "main": [
+        [
+          {"node": "Post to Facebook", "type": "main", "index": 0},
+          {"node": "Instagram - Create Container", "type": "main", "index": 0},
+          {"node": "Post to LinkedIn", "type": "main", "index": 0}
+        ]
+      ]
+    },
+    "Instagram - Create Container": {
+      "main": [[{"node": "Instagram - Publish Post", "type": "main", "index": 0}]]
+    },
+    "Post to Facebook": {
+      "main": [[{"node": "Aggregate Results", "type": "main", "index": 0}]]
+    },
+    "Instagram - Publish Post": {
+      "main": [[{"node": "Aggregate Results", "type": "main", "index": 1}]]
+    },
+    "Post to LinkedIn": {
+      "main": [[{"node": "Aggregate Results", "type": "main", "index": 2}]]
+    },
+    "Aggregate Results": {
+      "main": [[{"node": "Log to Google Sheets", "type": "main", "index": 0}]]
+    },
+    "Log to Google Sheets": {
+      "main": [[{"node": "Webhook Response", "type": "main", "index": 0}]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "tags": ["social-media", "ai", "automation", "gemini", "leonardo"],
+  "triggerCount": 0,
+  "updatedAt": "2026-05-07T00:00:00.000Z",
+  "versionId": "1.0.0"
+}

@@ -1,0 +1,185 @@
+{
+  "name": "AI Social Media Automation (MOCK - No APIs Needed)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "social-automation-mock",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node_webhook",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [240, 400],
+      "webhookId": "mock-social-automation"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst topic = body.topic || 'AI Technology Trends';\nconst brand = body.brand_name || 'MyBrand';\nconst tone = body.tone || 'professional';\nconst platforms = body.platforms || ['facebook','instagram','linkedin','youtube'];\nconsole.log('[STEP 1] Input received:', topic);\nreturn [{ json: { topic, brand_name: brand, tone, platforms, timestamp: new Date().toISOString(), step: 'input_parsed' } }];"
+      },
+      "id": "node_parse_input",
+      "name": "Parse & Validate Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK: Simulates Gemini API response\nconst input = $input.first().json;\nconst topic = input.topic;\nconst brand = input.brand_name;\nconst tone = input.tone;\n\nconsole.log('[MOCK GEMINI] Simulating content generation for:', topic);\n\nconst toneMap = {\n  professional: { emoji: '💡', adj: 'transformative', vibe: 'reshaping industries' },\n  casual: { emoji: '🔥', adj: 'awesome', vibe: 'changing the game' },\n  inspirational: { emoji: '✨', adj: 'revolutionary', vibe: 'building the future' }\n};\nconst t = toneMap[tone] || toneMap.professional;\n\nconst mockResponse = {\n  candidates: [{\n    content: {\n      parts: [{\n        text: JSON.stringify({\n          facebook_caption: `${t.emoji} ${topic} is ${t.vibe}! At ${brand}, we believe in harnessing ${t.adj} ideas to drive meaningful change. Whether you're a beginner or an expert, now is the time to get involved. Share this with someone who needs to see it!`,\n          instagram_caption: `${t.emoji} The future is here. ${topic} is changing everything we know — and ${brand} is leading the charge. Swipe up to learn more! 🚀`,\n          linkedin_caption: `Excited to share insights on ${topic}. At ${brand}, we've been closely monitoring how this ${t.adj} shift is ${t.vibe}. The implications for professionals are enormous — from workflow automation to decision-making. Here's what you need to know in 2026. 👇`,\n          youtube_description: `In this video, we dive deep into ${topic} and explore how ${brand} is leveraging this technology to stay ahead. We cover: the basics, real-world applications, and what the future holds. Don't forget to LIKE and SUBSCRIBE for more ${t.adj} content every week!`,\n          hashtags: ['#' + topic.replace(/\\s+/g, ''), '#Innovation', '#AI', '#' + brand.replace(/\\s+/g, ''), '#Tech2026', '#FutureReady', '#Digital'],\n          cta: `Follow ${brand} for more ${t.adj} insights — and drop a comment with your thoughts below! 👇`,\n          image_prompt: `Cinematic ${tone} photograph representing ${topic}. Ultra-detailed, 8K resolution, dramatic lighting, vibrant color palette, modern tech aesthetic, clean composition, professional studio quality. Concept: innovation and progress.`,\n          video_prompt: `60-second explainer video: Open with dramatic zoom on ${topic} keywords, cut to ${brand} logo reveal, show data visualizations and futuristic UI elements, close with CTA overlay. Cinematic grade, upbeat background music.`\n        })\n      }]\n    }\n  }]\n};\n\nreturn [{ json: mockResponse }];"
+      },
+      "id": "node_gemini_mock",
+      "name": "MOCK: Gemini - Generate Content",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const geminiResponse = $input.first().json;\nconst inputData = $('Parse & Validate Input').first().json;\nlet content;\ntry {\n  const text = geminiResponse.candidates[0].content.parts[0].text;\n  content = JSON.parse(text.replace(/```json\\n?/g,'').replace(/```\\n?/g,'').trim());\n} catch(e) {\n  content = {\n    facebook_caption: `Check out the latest on ${inputData.topic}!`,\n    instagram_caption: `✨ ${inputData.topic} is trending now!`,\n    linkedin_caption: `Insights on ${inputData.topic} from ${inputData.brand_name}.`,\n    youtube_description: `Deep dive into ${inputData.topic}.`,\n    hashtags: ['#AI','#Innovation','#Tech'],\n    cta: 'Follow for more updates!',\n    image_prompt: `Modern ${inputData.topic} concept art`,\n    video_prompt: `Short video about ${inputData.topic}`\n  };\n}\nconst hashtagString = Array.isArray(content.hashtags) ? content.hashtags.join(' ') : content.hashtags;\nreturn [{ json: {\n  ...inputData, ...content,\n  hashtag_string: hashtagString,\n  facebook_post: `${content.facebook_caption}\\n\\n${content.cta}\\n\\n${hashtagString}`,\n  instagram_post: `${content.instagram_caption}\\n\\n${content.cta}\\n\\n${hashtagString}`,\n  linkedin_post: `${content.linkedin_caption}\\n\\n${content.cta}\\n\\n${hashtagString}`,\n  youtube_full: `${content.youtube_description}\\n\\n${content.cta}\\n\\nTags: ${hashtagString}`\n}}];"
+      },
+      "id": "node_parse_gemini",
+      "name": "Parse Gemini Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [900, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK: Simulates Leonardo AI image generation request\nconst input = $input.first().json;\nconsole.log('[MOCK LEONARDO] Requesting image for prompt:', input.image_prompt.substring(0,60) + '...');\nconst mockGenerationId = 'mock-gen-' + Date.now();\nreturn [{ json: { sdGenerationJob: { generationId: mockGenerationId }, _mock: true, _prompt: input.image_prompt } }];"
+      },
+      "id": "node_leonardo_mock",
+      "name": "MOCK: Leonardo AI - Request Image",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1120, 400]
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "seconds"
+      },
+      "id": "node_wait",
+      "name": "Wait 2s (Mock Delay)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1340, 400],
+      "webhookId": "mock-wait"
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK: Simulates Leonardo AI polling - returns a beautiful placeholder image\nconst genId = $('MOCK: Leonardo AI - Request Image').first().json.sdGenerationJob.generationId;\nconsole.log('[MOCK LEONARDO] Polling generation:', genId);\nconst imageUrl = 'https://picsum.photos/seed/' + genId + '/1024/1024';\nreturn [{ generations_by_pk: { generated_images: [{ url: imageUrl, id: genId, nsfw: false }], status: 'COMPLETE' }, _mock: true }];"
+      },
+      "id": "node_leonardo_poll_mock",
+      "name": "MOCK: Leonardo AI - Get Image URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "const leonardoData = $input.first().json;\nconst prevData = $('Parse Gemini Output').first().json;\nlet imageUrl = 'https://picsum.photos/1024/1024?random=42';\ntry {\n  const images = leonardoData.generations_by_pk?.generated_images;\n  if (images && images.length > 0) imageUrl = images[0].url;\n} catch(e) { console.log('Using fallback image'); }\nreturn [{ json: { ...prevData, image_url: imageUrl, image_generation_status: 'success (mock)' } }];"
+      },
+      "id": "node_extract_image",
+      "name": "Extract Image URL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1780, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK: Simulates Facebook Graph API post\nconst data = $('Extract Image URL').first().json;\nconsole.log('[MOCK FACEBOOK] Posting to Page...');\nconsole.log('Caption preview:', data.facebook_post.substring(0, 80) + '...');\nconst mockPostId = '123456789_' + Date.now();\nreturn [{ json: { post_id: mockPostId, id: mockPostId, _mock: true, _status: 'POSTED', _platform: 'facebook' } }];"
+      },
+      "id": "node_facebook_mock",
+      "name": "MOCK: Post to Facebook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 200],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK: Simulates Instagram container creation\nconst data = $('Extract Image URL').first().json;\nconsole.log('[MOCK INSTAGRAM] Creating media container...');\nreturn [{ json: { id: 'ig_container_' + Date.now(), _mock: true } }];"
+      },
+      "id": "node_instagram_container_mock",
+      "name": "MOCK: Instagram - Create Container",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 400],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK: Simulates Instagram publish\nconst container = $input.first().json;\nconsole.log('[MOCK INSTAGRAM] Publishing container:', container.id);\nreturn [{ json: { id: 'ig_post_' + Date.now(), _mock: true, _status: 'POSTED', _platform: 'instagram' } }];"
+      },
+      "id": "node_instagram_publish_mock",
+      "name": "MOCK: Instagram - Publish Post",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2220, 400],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK: Simulates LinkedIn UGC post\nconst data = $('Extract Image URL').first().json;\nconsole.log('[MOCK LINKEDIN] Creating UGC post...');\nconsole.log('Caption preview:', data.linkedin_post.substring(0, 80) + '...');\nreturn [{ json: { id: 'urn:li:share:' + Date.now(), _mock: true, _status: 'POSTED', _platform: 'linkedin' } }];"
+      },
+      "id": "node_linkedin_mock",
+      "name": "MOCK: Post to LinkedIn",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2000, 600],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const mainData = $('Extract Image URL').first().json;\nconst fbResult = $('MOCK: Post to Facebook').first().json;\nconst igResult = $('MOCK: Instagram - Publish Post').first().json;\nconst liResult = $('MOCK: Post to LinkedIn').first().json;\nconst fbStatus = fbResult.error ? 'FAILED: ' + fbResult.error.message : 'SUCCESS [MOCK] (id:' + fbResult.post_id + ')';\nconst igStatus = igResult.error ? 'FAILED: ' + igResult.error.message : 'SUCCESS [MOCK] (id:' + igResult.id + ')';\nconst liStatus = liResult.error ? 'FAILED: ' + JSON.stringify(liResult.error) : 'SUCCESS [MOCK] (id:' + liResult.id + ')';\nreturn [{ json: { ...mainData, results: { facebook: fbStatus, instagram: igStatus, linkedin: liStatus, youtube: 'INFO [MOCK]: Description generated — ' + mainData.youtube_full.substring(0,60) + '...' }, log_timestamp: new Date().toISOString() } }];"
+      },
+      "id": "node_aggregate",
+      "name": "Aggregate Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2440, 400]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK: Simulates Google Sheets append\nconst data = $input.first().json;\nconsole.log('[MOCK SHEETS] Logging row to Google Sheets...');\nconsole.log('Row data:', JSON.stringify({\n  Timestamp: data.log_timestamp,\n  Topic: data.topic,\n  Brand: data.brand_name,\n  Facebook: data.results.facebook,\n  Instagram: data.results.instagram,\n  LinkedIn: data.results.linkedin,\n  Image: data.image_url\n}, null, 2));\nreturn [{ json: { ...data, sheets_status: 'ROW APPENDED [MOCK]', sheets_row: Math.floor(Math.random() * 900) + 100 } }];"
+      },
+      "id": "node_sheets_mock",
+      "name": "MOCK: Log to Google Sheets",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2660, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ success: true, mode: 'SIMULATION', message: 'All steps simulated successfully — no real APIs used', topic: $json.topic, brand: $json.brand_name, image_url: $json.image_url, image_status: $json.image_generation_status, captions: { facebook: $json.facebook_caption, instagram: $json.instagram_caption, linkedin: $json.linkedin_caption, youtube: $json.youtube_description }, hashtags: $json.hashtag_string, cta: $json.cta, platform_results: $json.results, sheets: $json.sheets_status, timestamp: $json.log_timestamp }, null, 2) }}",
+        "options": {}
+      },
+      "id": "node_response",
+      "name": "Webhook Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2880, 400]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": { "main": [[{ "node": "Parse & Validate Input", "type": "main", "index": 0 }]] },
+    "Parse & Validate Input": { "main": [[{ "node": "MOCK: Gemini - Generate Content", "type": "main", "index": 0 }]] },
+    "MOCK: Gemini - Generate Content": { "main": [[{ "node": "Parse Gemini Output", "type": "main", "index": 0 }]] },
+    "Parse Gemini Output": { "main": [[{ "node": "MOCK: Leonardo AI - Request Image", "type": "main", "index": 0 }]] },
+    "MOCK: Leonardo AI - Request Image": { "main": [[{ "node": "Wait 2s (Mock Delay)", "type": "main", "index": 0 }]] },
+    "Wait 2s (Mock Delay)": { "main": [[{ "node": "MOCK: Leonardo AI - Get Image URL", "type": "main", "index": 0 }]] },
+    "MOCK: Leonardo AI - Get Image URL": { "main": [[{ "node": "Extract Image URL", "type": "main", "index": 0 }]] },
+    "Extract Image URL": { "main": [[{ "node": "MOCK: Post to Facebook", "type": "main", "index": 0 }, { "node": "MOCK: Instagram - Create Container", "type": "main", "index": 0 }, { "node": "MOCK: Post to LinkedIn", "type": "main", "index": 0 }]] },
+    "MOCK: Instagram - Create Container": { "main": [[{ "node": "MOCK: Instagram - Publish Post", "type": "main", "index": 0 }]] },
+    "MOCK: Post to Facebook": { "main": [[{ "node": "Aggregate Results", "type": "main", "index": 0 }]] },
+    "MOCK: Instagram - Publish Post": { "main": [[{ "node": "Aggregate Results", "type": "main", "index": 1 }]] },
+    "MOCK: Post to LinkedIn": { "main": [[{ "node": "Aggregate Results", "type": "main", "index": 2 }]] },
+    "Aggregate Results": { "main": [[{ "node": "MOCK: Log to Google Sheets", "type": "main", "index": 0 }]] },
+    "MOCK: Log to Google Sheets": { "main": [[{ "node": "Webhook Response", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1", "saveManualExecutions": true },
+  "tags": ["social-media", "ai", "mock", "simulation", "no-api-needed"]
+}

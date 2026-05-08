@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Social Media Automation — Simulation</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0b0f;--surface:#12141a;--card:#1a1d26;--border:#2a2d3a;--accent:#6366f1;--accent2:#8b5cf6;--green:#10b981;--red:#ef4444;--yellow:#f59e0b;--text:#e2e8f0;--muted:#64748b}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;min-height:100vh}
+.hero{background:linear-gradient(135deg,#0a0b0f 0%,#1a1040 50%,#0a0b0f 100%);padding:60px 20px 40px;text-align:center;border-bottom:1px solid var(--border)}
+.hero h1{font-size:2.8rem;font-weight:800;background:linear-gradient(135deg,#6366f1,#8b5cf6,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:12px}
+.hero p{color:var(--muted);font-size:1.1rem;margin-bottom:8px}
+.badge{display:inline-block;background:linear-gradient(135deg,#6366f1,#8b5cf6);padding:4px 14px;border-radius:20px;font-size:0.75rem;font-weight:600;margin-bottom:30px}
+.container{max-width:1100px;margin:0 auto;padding:40px 20px}
+.input-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:30px;margin-bottom:30px}
+.input-card h2{font-size:1.2rem;font-weight:700;margin-bottom:20px;display:flex;align-items:center;gap:8px}
+.input-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:20px}
+.field label{display:block;font-size:0.8rem;color:var(--muted);margin-bottom:6px;font-weight:500}
+.field input,.field select{width:100%;background:#0f1117;border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-family:'Inter',sans-serif;font-size:0.9rem;outline:none;transition:border-color .2s}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.field.full{grid-column:1/-1}
+.run-btn{width:100%;padding:16px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:12px;color:#fff;font-size:1rem;font-weight:700;cursor:pointer;transition:opacity .2s,transform .1s;letter-spacing:.5px}
+.run-btn:hover{opacity:.9;transform:translateY(-1px)}
+.run-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.pipeline{display:flex;flex-direction:column;gap:16px;margin-bottom:30px}
+.step{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px 24px;display:flex;align-items:flex-start;gap:16px;transition:border-color .4s,box-shadow .4s;opacity:.4}
+.step.active{opacity:1;border-color:var(--accent);box-shadow:0 0 20px rgba(99,102,241,.15)}
+.step.done{opacity:1;border-color:var(--green);box-shadow:0 0 12px rgba(16,185,129,.1)}
+.step.error{opacity:1;border-color:var(--red)}
+.step-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0;background:rgba(99,102,241,.1)}
+.step.done .step-icon{background:rgba(16,185,129,.1)}
+.step-body{flex:1;min-width:0}
+.step-title{font-weight:700;font-size:.95rem;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+.step-sub{font-size:.8rem;color:var(--muted)}
+.step-output{margin-top:10px;background:#0f1117;border-radius:8px;padding:12px;font-size:.8rem;line-height:1.6;display:none;border-left:3px solid var(--accent)}
+.step.done .step-output{display:block}
+.status-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-left:auto}
+.status-dot.pending{background:var(--muted)}
+.status-dot.running{background:var(--yellow);animation:pulse 1s infinite}
+.status-dot.done{background:var(--green)}
+.status-dot.error{background:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.results{display:none;gap:20px;flex-direction:column}
+.results.show{display:flex}
+.result-card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.result-header{padding:16px 20px;border-bottom:1px solid var(--border);font-weight:700;display:flex;align-items:center;gap:10px}
+.result-body{padding:20px}
+.platform-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.platform-card{background:#0f1117;border-radius:10px;padding:16px;border:1px solid var(--border)}
+.platform-name{font-size:.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.platform-text{font-size:.85rem;line-height:1.6;color:var(--text)}
+.image-box{width:100%;max-width:300px;border-radius:12px;overflow:hidden;margin:0 auto;display:block}
+.image-box img{width:100%;display:block}
+.hashtag-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.tag{background:rgba(99,102,241,.15);border:1px solid rgba(99,102,241,.3);color:#a5b4fc;padding:4px 12px;border-radius:20px;font-size:.8rem;font-weight:500}
+.sheets-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.sheets-table th{background:rgba(99,102,241,.1);padding:8px 10px;text-align:left;font-weight:600;color:var(--muted);border-bottom:1px solid var(--border)}
+.sheets-table td{padding:8px 10px;border-bottom:1px solid #1e2030;word-break:break-word}
+.sheets-table tr:last-child td{border-bottom:none}
+.success-chip{background:rgba(16,185,129,.15);color:#34d399;padding:3px 10px;border-radius:10px;font-size:.75rem;font-weight:600}
+.info-chip{background:rgba(99,102,241,.15);color:#a5b4fc;padding:3px 10px;border-radius:10px;font-size:.75rem;font-weight:600}
+.cta-box{background:linear-gradient(135deg,rgba(99,102,241,.2),rgba(139,92,246,.2));border:1px solid rgba(99,102,241,.3);border-radius:10px;padding:16px;margin-top:12px}
+.cta-box p{font-size:.9rem;font-style:italic;color:#c7d2fe}
+.progress-bar{height:4px;background:var(--border);border-radius:2px;margin-top:6px;overflow:hidden;display:none}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:2px;width:0%;transition:width .3s}
+.step.active .progress-bar{display:block}
+footer{text-align:center;padding:30px;color:var(--muted);font-size:.8rem;border-top:1px solid var(--border)}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="badge">🤖 SIMULATION MODE — No API Keys Required</div>
+  <h1>AI Social Media Automation</h1>
+  <p>Powered by Gemini 1.5 Flash · Leonardo AI · Facebook · Instagram · LinkedIn · Google Sheets</p>
+  <p style="color:#6366f1;font-size:.85rem;margin-top:6px">n8n Workflow Simulation — Final Round Assignment</p>
+</div>
+
+<div class="container">
+
+  <!-- Input Form -->
+  <div class="input-card">
+    <h2>⚡ Trigger Workflow</h2>
+    <div class="input-grid">
+      <div class="field full">
+        <label>Topic / Brief</label>
+        <input type="text" id="topic" value="AI in Healthcare 2026" placeholder="e.g. Sustainable Energy Revolution">
+      </div>
+      <div class="field">
+        <label>Brand Name</label>
+        <input type="text" id="brand" value="TechMed" placeholder="Your Brand">
+      </div>
+      <div class="field">
+        <label>Tone</label>
+        <select id="tone">
+          <option value="professional">Professional</option>
+          <option value="casual">Casual</option>
+          <option value="inspirational">Inspirational</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Platforms</label>
+        <select id="platforms">
+          <option value="all">All Platforms</option>
+          <option value="fb-li">Facebook + LinkedIn</option>
+          <option value="ig-li">Instagram + LinkedIn</option>
+        </select>
+      </div>
+    </div>
+    <button class="run-btn" id="runBtn" onclick="runSimulation()">▶ Run Simulation</button>
+  </div>
+
+  <!-- Pipeline Steps -->
+  <div class="pipeline" id="pipeline">
+    <div class="step" id="s1">
+      <div class="step-icon">🔗</div>
+      <div class="step-body">
+        <div class="step-title">Webhook Trigger <span class="status-dot pending" id="d1"></span></div>
+        <div class="step-sub">POST /webhook/social-automation — Input received &amp; validated</div>
+        <div class="progress-bar"><div class="progress-fill" id="p1"></div></div>
+        <div class="step-output" id="o1"></div>
+      </div>
+    </div>
+    <div class="step" id="s2">
+      <div class="step-icon">🤖</div>
+      <div class="step-body">
+        <div class="step-title">Gemini 1.5 Flash — Generate Content <span class="status-dot pending" id="d2"></span></div>
+        <div class="step-sub">Generating platform-specific captions, hashtags, CTA &amp; image prompt</div>
+        <div class="progress-bar"><div class="progress-fill" id="p2"></div></div>
+        <div class="step-output" id="o2"></div>
+      </div>
+    </div>
+    <div class="step" id="s3">
+      <div class="step-icon">🎨</div>
+      <div class="step-body">
+        <div class="step-title">Leonardo AI — Generate Image <span class="status-dot pending" id="d3"></span></div>
+        <div class="step-sub">Creating 1024×1024 AI image from prompt</div>
+        <div class="progress-bar"><div class="progress-fill" id="p3"></div></div>
+        <div class="step-output" id="o3"></div>
+      </div>
+    </div>
+    <div class="step" id="s4">
+      <div class="step-icon">📘</div>
+      <div class="step-body">
+        <div class="step-title">Post to Facebook <span class="status-dot pending" id="d4"></span></div>
+        <div class="step-sub">Graph API v19.0 — /{page-id}/photos</div>
+        <div class="progress-bar"><div class="progress-fill" id="p4"></div></div>
+        <div class="step-output" id="o4"></div>
+      </div>
+    </div>
+    <div class="step" id="s5">
+      <div class="step-icon">📸</div>
+      <div class="step-body">
+        <div class="step-title">Post to Instagram (2-step) <span class="status-dot pending" id="d5"></span></div>
+        <div class="step-sub">Create Container → Publish via Graph API</div>
+        <div class="progress-bar"><div class="progress-fill" id="p5"></div></div>
+        <div class="step-output" id="o5"></div>
+      </div>
+    </div>
+    <div class="step" id="s6">
+      <div class="step-icon">💼</div>
+      <div class="step-body">
+        <div class="step-title">Post to LinkedIn <span class="status-dot pending" id="d6"></span></div>
+        <div class="step-sub">LinkedIn UGC API v2 — /ugcPosts</div>
+        <div class="progress-bar"><div class="progress-fill" id="p6"></div></div>
+        <div class="step-output" id="o6"></div>
+      </div>
+    </div>
+    <div class="step" id="s7">
+      <div class="step-icon">📊</div>
+      <div class="step-body">
+        <div class="step-title">Log to Google Sheets <span class="status-dot pending" id="d7"></span></div>
+        <div class="step-sub">Appending row to Social Media Automation Log</div>
+        <div class="progress-bar"><div class="progress-fill" id="p7"></div></div>
+        <div class="step-output" id="o7"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="results" id="results">
+
+    <div class="result-card">
+      <div class="result-header">🎨 Generated Image</div>
+      <div class="result-body" style="text-align:center">
+        <img class="image-box" id="genImage" src="" alt="AI Generated">
+        <p style="margin-top:10px;font-size:.8rem;color:var(--muted)" id="imgPromptLabel"></p>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-header">✍️ Platform-Specific Captions</div>
+      <div class="result-body">
+        <div class="platform-grid">
+          <div class="platform-card">
+            <div class="platform-name">📘 Facebook</div>
+            <div class="platform-text" id="fbCaption"></div>
+          </div>
+          <div class="platform-card">
+            <div class="platform-name">📸 Instagram</div>
+            <div class="platform-text" id="igCaption"></div>
+          </div>
+          <div class="platform-card">
+            <div class="platform-name">💼 LinkedIn</div>
+            <div class="platform-text" id="liCaption"></div>
+          </div>
+          <div class="platform-card">
+            <div class="platform-name">▶️ YouTube</div>
+            <div class="platform-text" id="ytCaption"></div>
+          </div>
+        </div>
+        <div class="hashtag-row" id="hashtagRow"></div>
+        <div class="cta-box"><p id="ctaText"></p></div>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-header">📊 Google Sheets Log</div>
+      <div class="result-body" style="overflow-x:auto">
+        <table class="sheets-table">
+          <thead>
+            <tr><th>Timestamp</th><th>Topic</th><th>Brand</th><th>Facebook</th><th>Instagram</th><th>LinkedIn</th><th>Image</th></tr>
+          </thead>
+          <tbody id="sheetsRow"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<footer>
+  <p>n8n AI Social Media Automation — Final Round Submission · Built with Gemini + Leonardo AI (Simulated)</p>
+</footer>
+
+<script>
+const topics = {
+  professional:{
+    fb:(t,b)=>`💡 ${t} is transforming how we work. At ${b}, we're at the forefront of this shift — bringing data-driven insights to help professionals thrive. The future belongs to those who adapt. Are you ready?`,
+    ig:(t,b)=>`💡 ${t} is here and it's changing everything. At ${b}, we're leading the charge. Tap the link in bio to learn more! 🚀`,
+    li:(t,b)=>`Thrilled to share our latest insights on ${t}. At ${b}, we've seen first-hand how this is reshaping industries — from operational efficiency to strategic decision-making. Here are 3 key takeaways every professional should know in 2026. 👇`,
+    yt:(t,b)=>`In this video, ${b} breaks down everything you need to know about ${t}. We cover the fundamentals, real-world case studies, and what's next for the industry. Subscribe for weekly expert insights!`,
+    cta:(b)=>`Follow ${b} and turn on notifications — new insights every week! 🔔`,
+    tags:(t)=>['#'+t.replace(/\s/g,''),'#Innovation','#AI','#FutureOfWork','#Leadership','#Tech2026','#Digital']
+  },
+  casual:{
+    fb:(t,b)=>`🔥 Okay, ${t} is literally blowing our minds right now and ${b} is ALL in! If you haven't checked this out yet, you're seriously missing out. Drop a 🙌 if you're excited too!`,
+    ig:(t,b)=>`🔥 ${t} just got a whole lot cooler. We're obsessed and you should be too. Double tap if you agree! 👇`,
+    li:(t,b)=>`Real talk — ${t} is one of the most exciting things happening right now. At ${b}, we've been experimenting with it and the results have been wild. Happy to share what we've learned if anyone's curious!`,
+    yt:(t,b)=>`Hey everyone! Today at ${b} we're getting into ${t} — no fluff, just the good stuff. Smash that like button and let's gooo!`,
+    cta:(b)=>`Follow ${b} for more no-nonsense content. Drop your questions below! 👇`,
+    tags:(t)=>['#'+t.replace(/\s/g,''),'#Trending','#MindBlown','#TechLife','#Innovation','#Viral','#MustSee']
+  },
+  inspirational:{
+    fb:(t,b)=>`✨ Every great revolution starts with an idea. ${t} is that idea for our generation. At ${b}, we believe in building a world where technology serves humanity. Join us on this journey. 🌍`,
+    ig:(t,b)=>`✨ The future isn't something that happens to us — it's something we create. ${t} is our canvas. What will you build? 🌟`,
+    li:(t,b)=>`"The best way to predict the future is to create it." — ${t} embodies this perfectly. At ${b}, we're not waiting for the future — we're building it, one breakthrough at a time. Who's with us?`,
+    yt:(t,b)=>`What if ${t} could change your life? At ${b}, we believe it can. In this video, we explore the human stories behind the technology and why now is the most important moment in history to pay attention.`,
+    cta:(b)=>`Join the ${b} community — together we build something extraordinary. Share this with someone who inspires you! ✨`,
+    tags:(t)=>['#'+t.replace(/\s/g,''),'#Inspire','#BuildTheFuture','#Innovation','#Purpose','#GrowthMindset','#AI']
+  }
+};
+
+const imgSeeds = ['tech','future','innovation','digital','ai','network','science','data'];
+
+function delay(ms){return new Promise(r=>setTimeout(r,ms))}
+
+function setStep(n,state,outputHtml=''){
+  const s=document.getElementById('s'+n);
+  const d=document.getElementById('d'+n);
+  const o=document.getElementById('o'+n);
+  const p=document.getElementById('p'+n);
+  s.className='step '+state;
+  d.className='status-dot '+state;
+  if(outputHtml&&o){o.innerHTML=outputHtml}
+  if(state==='active'&&p){
+    p.style.display='block';
+    let w=0;const iv=setInterval(()=>{w=Math.min(w+4,90);p.style.width=w+'%';if(w>=90)clearInterval(iv)},80);
+  }
+  if(state==='done'&&p){p.style.width='100%'}
+}
+
+async function runSimulation(){
+  const topic=document.getElementById('topic').value||'AI Technology';
+  const brand=document.getElementById('brand').value||'MyBrand';
+  const tone=document.getElementById('tone').value;
+  const btn=document.getElementById('runBtn');
+  btn.disabled=true;
+  btn.textContent='⏳ Running Simulation...';
+  document.getElementById('results').className='results';
+  for(let i=1;i<=7;i++){setStep(i,'','');document.getElementById('s'+i).style.opacity='.4'}
+
+  const t=topics[tone];
+  const ts=new Date().toISOString();
+  const seed=imgSeeds[Math.floor(Math.random()*imgSeeds.length)];
+  const imageUrl=`https://picsum.photos/seed/${seed}${Date.now()}/600/600`;
+
+  // Step 1
+  setStep(1,'active');
+  await delay(1000);
+  setStep(1,'done',`<b>✅ Input validated</b><br>Topic: <b>${topic}</b> | Brand: <b>${brand}</b> | Tone: <b>${tone}</b>`);
+
+  // Step 2
+  setStep(2,'active');
+  await delay(2200);
+  const fb=t.fb(topic,brand),ig=t.ig(topic,brand),li=t.li(topic,brand),yt=t.yt(topic,brand),cta=t.cta(brand),tags=t.tags(topic);
+  const imgPrompt=`Cinematic ${tone} photograph of ${topic}. Ultra-detailed, 8K, dramatic lighting, modern tech aesthetic.`;
+  setStep(2,'done',`<b>✅ Content generated by Gemini 1.5 Flash</b><br>📘 Facebook · 📸 Instagram · 💼 LinkedIn · ▶️ YouTube captions ready<br>🏷️ ${tags.length} hashtags · 📢 CTA generated · 🖼️ Image prompt created`);
+
+  // Step 3
+  setStep(3,'active');
+  await delay(2500);
+  setStep(3,'done',`<b>✅ Image generated by Leonardo AI</b><br>Resolution: 1024×1024 · Model: Leonardo Diffusion XL<br>Status: COMPLETE · CDN URL ready`);
+
+  // Step 4
+  setStep(4,'active');
+  await delay(1200);
+  const fbId='123456789_'+Date.now();
+  setStep(4,'done',`<b>✅ Posted to Facebook</b><br>Post ID: <code>${fbId}</code> · Photo uploaded with caption`);
+
+  // Step 5
+  setStep(5,'active');
+  await delay(1600);
+  const igId='ig_post_'+Date.now();
+  setStep(5,'done',`<b>✅ Posted to Instagram</b><br>Container created → Published · Post ID: <code>${igId}</code>`);
+
+  // Step 6
+  setStep(6,'active');
+  await delay(1300);
+  const liId='urn:li:share:'+Date.now();
+  setStep(6,'done',`<b>✅ Posted to LinkedIn</b><br>UGC Post ID: <code>${liId}</code> · Visibility: PUBLIC`);
+
+  // Step 7
+  setStep(7,'active');
+  await delay(1000);
+  setStep(7,'done',`<b>✅ Row appended to Google Sheets</b><br>Sheet: "Social Media Automation Log" · All 16 columns logged`);
+
+  // Show results
+  document.getElementById('results').className='results show';
+  document.getElementById('genImage').src=imageUrl;
+  document.getElementById('imgPromptLabel').textContent='Prompt: '+imgPrompt;
+  document.getElementById('fbCaption').textContent=fb;
+  document.getElementById('igCaption').textContent=ig;
+  document.getElementById('liCaption').textContent=li;
+  document.getElementById('ytCaption').textContent=yt;
+  document.getElementById('ctaText').textContent='📢 CTA: '+cta;
+
+  const hr=document.getElementById('hashtagRow');
+  hr.innerHTML='';
+  tags.forEach(tag=>{const d=document.createElement('span');d.className='tag';d.textContent=tag;hr.appendChild(d)});
+
+  document.getElementById('sheetsRow').innerHTML=`<tr>
+    <td>${ts.replace('T',' ').substring(0,19)}</td>
+    <td>${topic}</td>
+    <td>${brand}</td>
+    <td><span class="success-chip">✅ SUCCESS</span></td>
+    <td><span class="success-chip">✅ SUCCESS</span></td>
+    <td><span class="success-chip">✅ SUCCESS</span></td>
+    <td><span class="info-chip">🖼️ Generated</span></td>
+  </tr>`;
+
+  btn.disabled=false;
+  btn.textContent='▶ Run Again';
+}
+</script>
+</body>
+</html>
